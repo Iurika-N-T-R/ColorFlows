@@ -117,17 +117,36 @@ fun extract(src: Bitmap, count: Int = 24): List<Int> {
     return out
 }
 
+/** [h]'s hue turned a fraction [by] of the short way toward [target]. */
+private fun toward(h: Hsv, target: Float, by: Float) = h.h + (((target - h.h + 540) % 360) - 180) * by
+
 /** Shadow, midtone and light of [c] as a painter would mix them: the shadow cooler, the light warmer. */
 fun shading(c: Int): List<Int> {
     val h = Hsv.of(c)
-    // turns toward blue (240) for the shadow and toward yellow (60) for the light, a little
-    fun toward(target: Float, by: Float): Float {
-        val d = ((target - h.h + 540) % 360) - 180
-        return h.h + d * by
-    }
     return listOf(
-        Hsv(toward(240f, .12f), min(1f, h.s * 1.1f + .05f), h.v * .45f).color(),
+        Hsv(toward(h, 240f, .12f), min(1f, h.s * 1.1f + .05f), h.v * .45f).color(),
         c,
-        Hsv(toward(60f, .12f), h.s * .55f, min(1f, h.v * 1.15f + .15f)).color(),
+        Hsv(toward(h, 60f, .12f), h.s * .55f, min(1f, h.v * 1.15f + .15f)).color(),
     )
 }
+
+/** The reference shading wheel's base color, what every pixel of res/drawable-nodpi/shade_ref is measured against. */
+val REF_BASE = Hsv.of(0xffa2a412.toInt())
+
+/** [x] moved the way [b] moved to [nb]: below it scaled, above it kept at the same place between it and 1. */
+fun relight(x: Float, b: Float, nb: Float) = if (x <= b) (if (b > 0) x / b * nb else nb) else nb + (x - b) / (1 - b) * (1 - nb)
+
+/** A color of the reference wheel as it is for another base: hue turned by as much, saturation and value moved alike. */
+fun recolor(px: Hsv, base: Hsv) = Hsv(px.h + base.h - REF_BASE.h, relight(px.s, REF_BASE.s, base.s), relight(px.v, REF_BASE.v, base.v))
+
+/** The reference wheel's zones (measured on it, text left out), base first, then inside out. */
+private val REF_ZONES = intArrayOf(
+    0xA2A412, // base
+    0xD6D711, 0xE4EA75, 0xB1D66C, 0x8CB358, 0x908D0A, 0x84790D, 0x828200, 0x5D4B0C, 0x554C23, // disk
+    0xFDFE9B, 0xFEFE15, 0xADAF0F, 0x8E7D58, 0x5B512D, 0x262422, 0x3F3625, 0x605B2A, 0x738E59, 0x9EB773, // inner ring
+    0xCDDF01, 0x65514A, 0x523F39, 0x4F3004, 0x634317, 0x645C47, 0x91850B, 0x766A02, 0x9E9E14, // shades ring
+    0x4E4406, 0xFEE300, 0x5C530C, 0x2D0102, 0x1D0523, 0x1B0A02, 0x2D2800, // rim
+)
+
+/** The reference wheel's zone colors for the base [c]. */
+fun shadingWheel(c: Int): List<Int> = Hsv.of(c).let { b -> REF_ZONES.map { recolor(Hsv.of(it or 0xff000000.toInt()), b).color() } }

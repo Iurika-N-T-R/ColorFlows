@@ -376,3 +376,62 @@ class GradientSlider(c: Context) : View(c) {
         return true
     }
 }
+
+/**
+ * The shading wheel of the reference image (res/drawable-nodpi/shade_ref), recolored pixel by pixel
+ * for [base]: every pixel keeps its hue turn and its saturation and value moves from the reference's base.
+ * A tap gives the color under the finger.
+ */
+class ShadeWheelView(c: Context) : View(c) {
+    var base: Int = REF_BASE.color(); set(v) { field = v; paint() }
+    var onTap: (Int) -> Unit = {}
+    private val src = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.shade_ref)
+    private val n = src.width * src.height
+    private val hs = FloatArray(n); private val ss = FloatArray(n); private val vs = FloatArray(n)
+    private val out = IntArray(n)
+    private val bmp = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+    private val dst = RectF()
+    private val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    init {
+        val px = IntArray(n).also { src.getPixels(it, 0, src.width, 0, 0, src.width, src.height) }
+        val t = FloatArray(3)
+        for (i in 0 until n) { Color.colorToHSV(px[i], t); hs[i] = t[0]; ss[i] = t[1]; vs[i] = t[2] }
+        paint()
+    }
+
+    private fun paint() {
+        val b = Hsv.of(base); val r = REF_BASE
+        val dh = b.h - r.h
+        val w = src.width; val cx = w / 2f; val cy = src.height / 2f; val rr = min(cx, cy) - 1
+        for (i in 0 until n) {
+            // the picture's white corners left out: only the wheel is drawn
+            if (hypot(i % w - cx, i / w - cy) > rr) { out[i] = 0; continue }
+            val s = relight(ss[i], r.s, b.s).coerceIn(0f, 1f)
+            val v = relight(vs[i], r.v, b.v).coerceIn(0f, 1f)
+            out[i] = hsvToRgb(((hs[i] + dh) % 360 + 360) % 360, s, v)
+        }
+        bmp.setPixels(out, 0, src.width, 0, 0, src.width, src.height)
+        invalidate()
+    }
+
+    // ponytail: inline HSV→RGB, Color.HSVToColor is a JNI call per pixel and too slow for 400k of them while dragging
+    private fun hsvToRgb(h: Float, s: Float, v: Float): Int {
+        val c = v * s; val x = c * (1 - abs((h / 60) % 2 - 1)); val m = v - c
+        val (r, g, b) = when ((h / 60).toInt()) { 0 -> Triple(c, x, 0f); 1 -> Triple(x, c, 0f); 2 -> Triple(0f, c, x); 3 -> Triple(0f, x, c); 4 -> Triple(x, 0f, c); else -> Triple(c, 0f, x) }
+        return Color.rgb(((r + m) * 255).toInt(), ((g + m) * 255).toInt(), ((b + m) * 255).toInt())
+    }
+
+    override fun onMeasure(w: Int, h: Int) { val s = MeasureSpec.getSize(w); setMeasuredDimension(s, s) }
+
+    override fun onDraw(c: Canvas) { dst.set(0f, 0f, width.toFloat(), height.toFloat()); c.drawBitmap(bmp, null, dst, p) }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.action == MotionEvent.ACTION_DOWN) return true
+        if (e.action != MotionEvent.ACTION_UP) return false
+        if (hypot(e.x - width / 2f, e.y - height / 2f) > min(width, height) / 2f) return false
+        onTap(bmp.getPixel((e.x / width * bmp.width).toInt().coerceIn(0, bmp.width - 1), (e.y / height * bmp.height).toInt().coerceIn(0, bmp.height - 1)))
+        return true
+    }
+}
