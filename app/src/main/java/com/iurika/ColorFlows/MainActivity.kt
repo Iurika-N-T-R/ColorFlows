@@ -41,7 +41,7 @@ class MainActivity : Activity() {
     private var harmony = Harmony.COMPLEMENT
     private val bases = arrayOf(Hsv(140f, .75f, 1f), Hsv(20f, 1f, 1f)) // the RGB wheel's, the RYB wheel's
     private val monos = arrayOf(monoOf(bases[0]), monoOf(bases[1])) // their monochrome's other two colors
-    private val slots = arrayOf(ArrayList<Int>(), ArrayList<Int>()) // colors gathered in IMAGE, in SPHÈRE
+    private val slots = arrayOf(ArrayList<Int>(), ArrayList<Int>(), ArrayList<Int>()) // colors gathered in IMAGE, SPHÈRE, OMBRAGE
     private var picked = -1 // the slot the next color replaces
     private val tones = shading(0xffd2643c.toInt()).toMutableList() // the sphere's shadow, midtone, light
     private var tone = 1 // the one its sliders change
@@ -91,7 +91,7 @@ class MainActivity : Activity() {
             hsv(p.getString("base$i", null))?.let { bases[i] = it }
             monos[i] = p.getString("mono$i", null)?.split(';')?.mapNotNull(::hsv)?.takeIf { it.size == 2 } ?: monoOf(bases[i])
         }
-        for (i in 0..1) p.getString("slots$i", null)?.let { s -> runCatching { JSONArray(s) }.getOrNull()?.let { a -> slots[i].clear(); for (k in 0 until a.length()) slots[i] += a.getInt(k) } }
+        for (i in 0..2) p.getString("slots$i", null)?.let { s -> runCatching { JSONArray(s) }.getOrNull()?.let { a -> slots[i].clear(); for (k in 0 until a.length()) slots[i] += a.getInt(k) } }
         p.getString("tones", null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 3 }?.forEachIndexed { i, c -> tones[i] = c }
         byName = p.getBoolean("byName", false)
         shadeBase = p.getInt("shadeBase", shadeBase)
@@ -99,7 +99,7 @@ class MainActivity : Activity() {
     }
 
     private fun save() = Store.prefs.edit().putInt("tab", tab).putInt("harmony", harmony.ordinal)
-        .apply { for (i in 0..1) { putString("base$i", bases[i].let { "${it.h},${it.s},${it.v}" }); putString("slots$i", JSONArray(slots[i]).toString())
+        .apply { putString("slots2", JSONArray(slots[2]).toString()); for (i in 0..1) { putString("base$i", bases[i].let { "${it.h},${it.s},${it.v}" }); putString("slots$i", JSONArray(slots[i]).toString())
             putString("mono$i", monos[i].joinToString(";") { "${it.h},${it.s},${it.v}" }) } }
         .putString("tones", tones.joinToString(",")).putBoolean("byName", byName).putInt("shadeBase", shadeBase).apply()
 
@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         0, 1 -> harmony.points(bases[tab], monos[tab]).map { wheel.color(it) }
         2 -> slots[0]
         3 -> slots[1]
-        else -> shadingWheel(shadeBase)
+        else -> slots[2]
     }
 
     private fun topBar(title: String, onBack: (() -> Unit)?, vararg actions: View) = hbox().apply {
@@ -478,31 +478,60 @@ class MainActivity : Activity() {
     }
 
     /** The shading wheel of the image: pick the base, every tone around it follows; a tap on one shows its values. */
+    /**
+     * The shading wheel of the image. Several base colors are kept in a row, like the sphere's tones:
+     * the one tapped is the one shown and changed by the sliders, "+" adds another.
+     */
     private fun shadeTab(body: LinearLayout, changed: () -> Unit) {
+        val bs = slots[2] // the base colors
+        if (bs.isEmpty()) bs += shadeBase
+        var sel = bs.indexOf(shadeBase).coerceAtLeast(0)
+        shadeBase = bs[sel]
         val w = ShadeWheelView(this).apply { base = shadeBase; onTap = { c -> copy(hex(c)) } }
+        val row = hbox()
         val hue = GradientSlider(this).apply { colors = IntArray(7) { Color.HSVToColor(floatArrayOf(it * 60f, 1f, 1f)) } }
         val sat = GradientSlider(this)
         val vel = GradientSlider(this)
         var hh = Hsv.of(shadeBase).h // kept apart so a grey doesn't lose it
+        lateinit var fill: () -> Unit
         fun sync() {
             val k = Hsv.of(shadeBase)
             hue.value = hh / 360
             sat.colors = intArrayOf(Hsv(hh, 0f, k.v).color(), Hsv(hh, 1f, k.v).color()); sat.value = k.s
             vel.colors = intArrayOf(Color.BLACK, Hsv(hh, k.s, 1f).color()); vel.value = k.v
-            w.base = shadeBase; changed()
+            w.base = shadeBase; fill(); changed()
         }
-        fun set(k: Hsv) { shadeBase = k.color(); sync() }
+        fun put(c: Int) { shadeBase = c; bs[sel] = c; sync() }
+        fun set(k: Hsv) = put(k.color())
+        fun pick(c: Int) { hh = Hsv.of(c).h; put(c) }
+        fun select(k: Int) { sel = k; shadeBase = bs[k]; hh = Hsv.of(shadeBase).h; sync() }
+        fill = {
+            row.removeAllViews()
+            bs.forEachIndexed { k, c ->
+                val on = k == sel
+                row.addView(View(this).apply {
+                    background = rounded(c, 14, if (on) 3 else 1, if (on) TEXT else 0x44ffffff)
+                    contentDescription = hex(c)
+                    setOnClickListener { select(k) }
+                    // a long press removes it, the last one stays
+                    setOnLongClickListener { if (bs.size > 1) { bs.removeAt(k); select(minOf(sel, bs.lastIndex).let { if (k < sel) sel - 1 else it }) }; true }
+                }.lp(dp(if (on) 44 else 36), dp(if (on) 44 else 36), l = 4, r = 4))
+            }
+            row.addView(iconButton(R.drawable.ic_plus, "Ajouter une couleur de base") { bs += shadeBase; select(bs.lastIndex) }.lp(dp(40), dp(40), l = 4))
+        }
+        // a long press on the wheel makes that color the current base
+        w.onLongTap = ::pick
         hue.onChange = { hh = it * 360; set(Hsv(hh, sat.value, vel.value)) }
         sat.onChange = { set(Hsv(hh, it, vel.value)) }
         vel.onChange = { set(Hsv(hh, sat.value, it)) }
         sync()
         body.addView(hbox(
-            tv("Couleur de base", 14f, MU, bold = true).lp(0, -2, 1f, l = 8),
-            iconButton(R.drawable.ic_pipette, "Saisir la couleur de base") { hexDialog(shadeBase) { c -> shadeBase = c; hh = Hsv.of(c).h; sync() } },
-        ).apply { setPadding(dp(12), 0, dp(12), dp(4)) })
+            HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row.apply { gravity = Gravity.CENTER_VERTICAL }) }.lp(0, dp(50), 1f),
+            iconButton(R.drawable.ic_pipette, "Saisir la couleur de base") { hexDialog(shadeBase) { c -> pick(c) } },
+        ).apply { setPadding(dp(12), 0, dp(12), dp(6)) })
         body.addView(w.lp(-1, -2, l = 16, r = 16))
         body.addView(vbox(hue, sat, vel).apply { background = rounded(SURF, 14); setPadding(dp(6), dp(6), dp(6), dp(6)) }.lp(-1, -2, l = 16, t = 12, r = 16))
-        body.addView(tv("Règle la base, toute la roue suit. Touche une zone pour copier son HEX.", 12f, MU).apply { gravity = Gravity.CENTER }.lp(-1, -2, t = 8))
+        body.addView(tv("Touche une base pour passer dessus, + pour en ajouter, appui long pour la retirer.\nTouche la roue : copie le HEX. Appui long : en fait la base.", 12f, MU).apply { gravity = Gravity.CENTER }.lp(-1, -2, t = 8))
     }
 
     // ---- "Modifier les couleurs": the palette tried on patterns ----

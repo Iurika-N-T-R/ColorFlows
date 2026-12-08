@@ -385,6 +385,12 @@ class GradientSlider(c: Context) : View(c) {
 class ShadeWheelView(c: Context) : View(c) {
     var base: Int = REF_BASE.color(); set(v) { field = v; paint() }
     var onTap: (Int) -> Unit = {}
+    var onLongTap: (Int) -> Unit = {}
+    private val gestures = android.view.GestureDetector(c, object : android.view.GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = hypot(e.x - width / 2f, e.y - height / 2f) <= min(width, height) / 2f
+        override fun onSingleTapUp(e: MotionEvent): Boolean { onTap(at(e)); return true }
+        override fun onLongPress(e: MotionEvent) { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); onLongTap(at(e)) }
+    })
     private val src = android.graphics.BitmapFactory.decodeResource(resources, R.drawable.shade_ref)
     private val n = src.width * src.height
     private val hs = FloatArray(n); private val ss = FloatArray(n); private val vs = FloatArray(n)
@@ -426,12 +432,8 @@ class ShadeWheelView(c: Context) : View(c) {
 
     override fun onDraw(c: Canvas) { dst.set(0f, 0f, width.toFloat(), height.toFloat()); c.drawBitmap(bmp, null, dst, p) }
 
+    private fun at(e: MotionEvent) = bmp.getPixel((e.x / width * bmp.width).toInt().coerceIn(0, bmp.width - 1), (e.y / height * bmp.height).toInt().coerceIn(0, bmp.height - 1)) or 0xff000000.toInt()
+
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.action == MotionEvent.ACTION_DOWN) return true
-        if (e.action != MotionEvent.ACTION_UP) return false
-        if (hypot(e.x - width / 2f, e.y - height / 2f) > min(width, height) / 2f) return false
-        onTap(bmp.getPixel((e.x / width * bmp.width).toInt().coerceIn(0, bmp.width - 1), (e.y / height * bmp.height).toInt().coerceIn(0, bmp.height - 1)))
-        return true
-    }
+    override fun onTouchEvent(e: MotionEvent) = gestures.onTouchEvent(e)
 }
