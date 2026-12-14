@@ -1,0 +1,10 @@
+{
+  "id": "iurika.colorflows",
+  "name": "ColorFlows",
+  "version": "0.2.0",
+  "minAppVersion": "0.0.8",
+  "api": 1,
+  "author": "Iurika-N-T-R",
+  "repo": "Iurika-N-T-R/ColorFlows",
+  "description": "Harmony wheels (RGB and RYB), colours from a picture or the layer, the painter's sphere and shading wheel, palettes tried on patterns: a tap paints with the colour."
+}

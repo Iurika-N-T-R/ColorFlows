@@ -1,0 +1,22 @@
+[package]
+name = "colorflows"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "ColorFlows for ProCraft: harmony wheels, the painter's shading wheel and saved palettes"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+procraft-plugin = { path = "../../procraft/sdk/procraft-plugin" }
+
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+codegen-units = 1

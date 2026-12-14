@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ColorFlows</title>
+<style>
+  :root { --bg: #161618; --surf: #222226; --surf2: #2e2e34; --text: #fff; --mu: #9a9aa2; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; overflow: hidden; }
+  #app { height: 100%; display: flex; flex-direction: column; }
+  .screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .scrollY { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: none; }
+  .scrollY::-webkit-scrollbar, .scrollX::-webkit-scrollbar { display: none; }
+  .scrollX { overflow-x: auto; scrollbar-width: none; }
+  .row { display: flex; align-items: center; }
+  .grow { flex: 1; min-width: 0; }
+  .center { display: flex; justify-content: center; align-items: center; }
+  .top { display: flex; align-items: center; min-height: 56px; padding: 4px; }
+  .top h1 { flex: 1; font-size: 20px; margin: 0 0 0 6px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  svg { width: 24px; height: 24px; flex: none; }
+  .drop svg { width: 16px; height: 16px; }
+  .ib { width: 44px; height: 44px; flex: none; border: 0; border-radius: 22px; background: none; color: var(--text); display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+  .ib svg { width: 24px; height: 24px; }
+  .ib:active, .pill:active, .tap:active { background: #ffffff22; }
+  .ib:disabled { opacity: .35; }
+  .pill { border: 0; background: none; color: var(--text); display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 8px 12px; border-radius: 18px; font: 600 14px inherit; font-family: inherit; cursor: pointer; }
+  .pill svg { width: 20px; height: 20px; }
+  .brushchip { display: flex; align-items: center; gap: 8px; margin-left: 12px; color: var(--mu); font-size: 12px; flex: 1; }
+  .brushchip i { width: 22px; height: 22px; border-radius: 7px; border: 1px solid #ffffff44; }
+  .tabs { display: flex; background: var(--surf); border-radius: 12px; padding: 3px; margin: 4px 16px 12px; }
+  .tabs div { flex: 1; text-align: center; padding: 9px 0; border-radius: 10px; color: var(--mu); font-weight: 600; font-size: 12px; cursor: pointer; }
+  .tabs div.on { background: var(--surf2); color: var(--text); }
+  .icons { display: flex; padding: 0 12px; }
+  .icons canvas { flex: none; margin: 0 4px; cursor: pointer; }
+  .label { color: var(--mu); font-size: 13px; text-align: center; margin-top: 6px; }
+  .hint { color: var(--mu); font-size: 12px; text-align: center; margin: 8px 12px 12px; line-height: 1.4; white-space: pre-line; }
+  canvas { display: block; touch-action: none; }
+  .gs { position: relative; height: 32px; touch-action: none; cursor: pointer; }
+  .gs .track { position: absolute; left: 14px; right: 14px; top: 13.5px; height: 5px; border-radius: 3px; }
+  .gs .knob { position: absolute; top: 6px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: #fff; box-shadow: 0 1px 1px 1px #00000055; }
+  .sliders { background: var(--surf); border-radius: 14px; padding: 6px; }
+  .swatches { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 10px; margin: 16px 0 8px; }
+  .swatch { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+  .swatch b { border-radius: 16px; display: block; }
+  .swatch span { background: var(--surf); border-radius: 8px; padding: 2px 6px; margin-top: 6px; font-size: 10px; font-weight: 600; }
+  .bottom { display: flex; gap: 12px; padding: 8px 16px 12px; }
+  .big { flex: 1; min-height: 52px; border-radius: 18px; border: 1.5px solid transparent; color: var(--text); font: 16px inherit; font-family: inherit; cursor: pointer; }
+  .big:disabled { opacity: .35; }
+  .big:active { filter: brightness(1.4); }
+  .slots { margin: 14px 12px 0; }
+  .slots .row > div { flex: 1; height: 46px; margin: 4px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 600; cursor: pointer; }
+  .slots .empty { border: 1px dashed var(--mu); color: var(--mu); font-size: 16px !important; }
+  .grid { margin: 0 16px; }
+  .grid .row > div { flex: 1; height: 34px; margin: 3px; border-radius: 8px; }
+  .grid .row > div.c { border: 1px solid #ffffff22; cursor: pointer; }
+  .pickbox { margin: 8px 16px 0; padding: 40px 24px; border-radius: 18px; background: var(--surf); border: 1px dashed var(--surf2); text-align: center; cursor: pointer; display: block; }
+  .pickbox svg { width: 40px; height: 40px; color: var(--mu); }
+  .pickbox b { display: block; font-size: 16px; margin-top: 12px; }
+  .pickbox small { display: block; color: var(--mu); font-size: 13px; margin-top: 6px; }
+  .bases { display: flex; align-items: center; gap: 8px; padding: 0 4px; height: 50px; }
+  .base { flex: none; border-radius: 14px; cursor: pointer; }
+  .chipbtn { padding: 8px 14px; border-radius: 16px; background: var(--surf); color: var(--mu); font-weight: 600; font-size: 13px; cursor: pointer; }
+  .addbtn { display: flex; align-items: center; gap: 6px; padding: 8px 16px 8px 14px; border-radius: 16px; background: var(--surf2); font-weight: 600; cursor: pointer; }
+  .addbtn svg { width: 18px; height: 18px; }
+  .trio { display: flex; margin: 6px 8px 0; }
+  .trio > div { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 0; border-radius: 14px; cursor: pointer; }
+  .trio svg { width: 18px; height: 18px; }
+  .card { margin: 0 12px 10px; padding: 14px 18px 16px; border-radius: 16px; border: 1.2px solid transparent; cursor: pointer; }
+  .card b { font-size: 15px; font-weight: 600; }
+  .card .dots { display: flex; gap: 8px; margin-top: 10px; }
+  .card .dots i { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #ffffff33; }
+  .none { color: var(--mu); text-align: center; margin-top: 80px; line-height: 1.5; font-size: 14px; }
+  .frame { position: relative; flex: 1; min-height: 160px; margin: 0 16px; border-radius: 4px; overflow: hidden; background: var(--surf); touch-action: pan-y; }
+  .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .frame .ib { position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border-radius: 10px; background: #00000055; }
+  .pdots { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 12px; }
+  .pdots i { border-radius: 4px; background: #5a5a60; }
+  .esw b { position: relative; }
+  .esw b svg { position: absolute; inset: 16px; width: calc(100% - 32px); height: calc(100% - 32px); opacity: .67; }
+  /* dialogs, menus, toasts */
+  .veil { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .dlg { background: #2a2a2f; border-radius: 18px; width: min(340px, calc(100% - 32px)); max-height: calc(100% - 40px); display: flex; flex-direction: column; box-shadow: 0 8px 30px #000a; }
+  .dlg h2 { font-size: 18px; margin: 20px 20px 4px; font-weight: 600; }
+  .dlg .in { padding: 12px 20px 0; overflow-y: auto; }
+  .dlg .acts { display: flex; justify-content: flex-end; gap: 4px; padding: 12px 12px 10px; }
+  .dlg .acts button { border: 0; background: none; color: #8ab4ff; font: 600 14px inherit; font-family: inherit; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+  .dlg .acts button:active { background: #ffffff14; }
+  .dlg input { width: 100%; background: none; border: 0; border-bottom: 2px solid #8ab4ff; color: var(--text); font: 16px inherit; font-family: inherit; padding: 8px 2px; outline: none; user-select: text; -webkit-user-select: text; }
+  .seg { display: flex; flex: 1; background: var(--surf2); border-radius: 10px; padding: 3px; }
+  .seg div { flex: 1; text-align: center; padding: 8px 0; color: var(--mu); font-weight: 600; font-size: 13px; border-radius: 8px; cursor: pointer; }
+  .seg div.on { background: #45454c; color: var(--text); }
+  .vrow { display: flex; align-items: center; padding: 12px 4px; border-radius: 10px; cursor: pointer; }
+  .vrow:active { background: #ffffff14; }
+  .vrow svg { width: 18px; height: 18px; color: var(--mu); }
+  .menu { position: fixed; background: #2c2c31; border-radius: 12px; padding: 6px 0; min-width: 190px; box-shadow: 0 6px 24px #000b; z-index: 11; }
+  .menu div { padding: 12px 18px; cursor: pointer; font-size: 15px; }
+  .menu div:active { background: #ffffff14; }
+  .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: #3a3a40; padding: 10px 16px; border-radius: 20px; font-size: 13px; z-index: 12; box-shadow: 0 4px 16px #0008; max-width: 90%; text-align: center; }
+  .full { position: fixed; inset: 0; z-index: 13; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+"use strict";
+const ICONS = {"back": "<svg viewBox=\"0 0 24 24\"><path d=\"M19,12H5 M12,19l-7,-7l7,-7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "close": "<svg viewBox=\"0 0 24 24\"><path d=\"M18,6L6,18 M6,6l12,12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "copy": "<svg viewBox=\"0 0 24 24\"><path d=\"M10,8h10a2,2 0 0 1 2,2v10a2,2 0 0 1 -2,2h-10a2,2 0 0 1 -2,-2v-10a2,2 0 0 1 2,-2z M4,16c-1.1,0 -2,-0.9 -2,-2V4c0,-1.1 0.9,-2 2,-2h10c1.1,0 2,0.9 2,2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "delete": "<svg viewBox=\"0 0 24 24\"><path d=\"M3,6h18 M19,6v14c0,1 -1,2 -2,2H7c-1,0 -2,-1 -2,-2V6 M8,6V4c0,-1 1,-2 2,-2h4c1,0 2,1 2,2v2 M10,11v6 M14,11v6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "dice": "<svg viewBox=\"0 0 24 24\"><path d=\"M5,3h14a2,2 0,0 1,2 2v14a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2V5a2,2 0,0 1,2 -2z M8.5,8.5h0.01 M15.5,8.5h0.01 M12,12h0.01 M8.5,15.5h0.01 M15.5,15.5h0.01\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "drop": "<svg viewBox=\"0 0 24 24\"><path d=\"M12,22a7,7 0,0 0,7 -7c0,-2 -1,-3.9 -3,-5.5s-3.5,-4 -4,-6.5c-0.5,2.5 -2,4.9 -4,6.5C6,11.1 5,13 5,15a7,7 0,0 0,7 7z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "expand": "<svg viewBox=\"0 0 24 24\"><path d=\"M8,3H5a2,2 0,0 0,-2 2v3 M21,8V5a2,2 0,0 0,-2 -2h-3 M3,16v3a2,2 0,0 0,2 2h3 M16,21h3a2,2 0,0 0,2 -2v-3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "image": "<svg viewBox=\"0 0 24 24\"><path d=\"M5,3h14a2,2 0 0 1 2,2v14a2,2 0 0 1 -2,2h-14a2,2 0 0 1 -2,-2v-14a2,2 0 0 1 2,-2z M9,7a2,2 0 1 0 0,4a2,2 0 1 0 0,-4z M21,15l-3.09,-3.09a2,2 0 0 0 -2.82,0L6,21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "list": "<svg viewBox=\"0 0 24 24\"><path d=\"M3,6h18 M3,12h18 M3,18h18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "moon": "<svg viewBox=\"0 0 24 24\"><path d=\"M12,3a6,6 0,0 0,9 9a9,9 0,1 1,-9 -9Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "more": "<svg viewBox=\"0 0 24 24\"><path d=\"M12,3.5a1.75,1.75 0 1 0 0,3.5a1.75,1.75 0 1 0 0,-3.5z M12,10.25a1.75,1.75 0 1 0 0,3.5a1.75,1.75 0 1 0 0,-3.5z M12,17a1.75,1.75 0 1 0 0,3.5a1.75,1.75 0 1 0 0,-3.5z\" fill=\"currentColor\"/></svg>", "pipette": "<svg viewBox=\"0 0 24 24\"><path d=\"M2,22l1,-1h3l9,-9 M3,21v-3l9,-9 M15,6l3.4,-3.4a2.1,2.1 0,1 1,3 3L18,9l0.4,0.4a2.1,2.1 0,1 1,-3 3l-3.8,-3.8a2.1,2.1 0,1 1,3 -3l0.4,0.4Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "plus": "<svg viewBox=\"0 0 24 24\"><path d=\"M5,12h14 M12,5v14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "shuffle": "<svg viewBox=\"0 0 24 24\"><path d=\"M2,18h1.4c1.3,0 2.5,-0.6 3.3,-1.7l6.1,-8.6c0.7,-1.1 2,-1.7 3.3,-1.7H22 M18,2l4,4l-4,4 M2,6h1.9c1.5,0 2.9,0.9 3.6,2.2 M22,18h-5.9c-1.3,0 -2.6,-0.7 -3.3,-1.8l-0.5,-0.8 M18,14l4,4l-4,4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "sort": "<svg viewBox=\"0 0 24 24\"><path d=\"M3,6h18 M7,12h10 M10,18h4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "sun": "<svg viewBox=\"0 0 24 24\"><path d=\"M12,8a4,4 0,1 1,0 8a4,4 0,1 1,0 -8z M12,2v2 M12,20v2 M4.93,4.93l1.41,1.41 M17.66,17.66l1.41,1.41 M2,12h2 M20,12h2 M6.34,17.66l-1.41,1.41 M19.07,4.93l-1.41,1.41\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "swap": "<svg viewBox=\"0 0 24 24\"><path d=\"M8,3l-4,4l4,4 M4,7h16 M16,21l4,-4l-4,-4 M20,17H4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "swatches": "<svg viewBox=\"0 0 24 24\"><path d=\"M11,17a4,4 0,0 1,-8 0V5a2,2 0,0 1,2 -2h4a2,2 0,0 1,2 2Z M16.7,13H19a2,2 0,0 1,2 2v4a2,2 0,0 1,-2 2H7 M7,17h0.01 M11,8l2.3,-2.3a2.4,2.4 0,0 1,3.404 0.004L18.6,7.6a2.4,2.4 0,0 1,0.026 3.434L9.9,19.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"};
+const VERSION = "0.2.0";
+
+// ---------------------------------------------------------------- colour maths (Colors.kt)
+const mod = (x, m) => ((x % m) + m) % m;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const R = c => c >> 16 & 255, G = c => c >> 8 & 255, B = c => c & 255;
+const rgb = (r, g, b) => (clamp(Math.round(r), 0, 255) << 16) | (clamp(Math.round(g), 0, 255) << 8) | clamp(Math.round(b), 0, 255);
+function hsvToRgb(h, s, v) {
+  h = mod(h, 360); s = clamp(s); v = clamp(v);
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  const [r, g, b] = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.min(5, Math.floor(h / 60))];
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+const color = p => { const [r, g, b] = hsvToRgb(p.h, p.s, p.v); return (r << 16) | (g << 8) | b; };
+function hsvOf(c) {
+  const r = R(c) / 255, g = G(c) / 255, b = B(c) / 255;
+  const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  let h = 0;
+  if (d) h = mx === r ? 60 * mod((g - b) / d, 6) : mx === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return { h, s: mx ? d / mx : 0, v: mx };
+}
+const hex = c => "#" + (c & 0xffffff).toString(16).padStart(6, "0").toUpperCase();
+function parseHex(s) {
+  let t = s.trim().replace(/^#/, "");
+  if (t.length === 3) t = [...t].map(x => x + x).join("");
+  return /^[0-9a-f]{6}$/i.test(t) ? parseInt(t, 16) : null;
+}
+const rgbText = c => `${R(c)}, ${G(c)}, ${B(c)}`;
+const luminance = c => (.299 * R(c) + .587 * G(c) + .114 * B(c)) / 255;
+const onColor = c => luminance(c) > .5 ? 0x111111 : 0xffffff;
+const mix = (a, b, t) => rgb(R(a) + (R(b) - R(a)) * t, G(a) + (G(b) - G(a)) * t, B(a) + (B(b) - B(a)) * t);
+const dist = (a, b) => Math.abs(R(a) - R(b)) + Math.abs(G(a) - G(b)) + Math.abs(B(a) - B(b));
+
+// The painter's wheel (red, yellow, blue primaries): the same angle points to the "artist" hue.
+// ponytail: piecewise-linear Itten mapping, close enough for picking
+const RYB_A = [0, 60, 120, 180, 240, 300, 360], RGB_A = [0, 35, 60, 120, 240, 285, 360];
+function mapHue(h, from, to) {
+  const x = mod(h, 360); let i = 1;
+  while (x > from[i]) i++;
+  return to[i - 1] + (x - from[i - 1]) / (from[i] - from[i - 1]) * (to[i] - to[i - 1]);
+}
+const wheelColor = (ryb, p) => color(ryb ? { ...p, h: mapHue(p.h, RYB_A, RGB_A) } : p);
+const wheelPoint = (ryb, c) => { const p = hsvOf(c); return ryb ? { ...p, h: mapHue(p.h, RGB_A, RYB_A) } : p; };
+
+const HARMONIES = [
+  ["Complémentaire", [0, 180]], ["Monochrome", [0, 0, 0]], ["Analogue", [0, 30, -30]],
+  ["Analogue + accent", [0, 30, -30, 180]], ["Complémentaire divisée", [0, 150, 210]], ["Triade", [0, 120, 240]],
+  ["Carré", [0, 90, 180, 270]], ["Rectangle", [0, 60, 180, 240]], ["Composée", [0, 30, 180, 210]],
+];
+const MONO = 1;
+const monoOf = b => [{ h: b.h, s: b.s * .45, v: Math.min(1, b.v * 1.1 + .1) }, { h: b.h, s: Math.min(1, b.s * 1.15 + .1), v: b.v * .55 }];
+/** The colors in wheel space, base first. Monochrome: one hue, each its own saturation and value. */
+const harmonyPoints = (hi, base, mono) => hi === MONO ? [base, ...mono.map(m => ({ ...m, h: base.h }))] : HARMONIES[hi][1].map(t => ({ ...base, h: base.h + t }));
+
+/** [h]'s hue turned a fraction [by] of the short way toward [target]. */
+const toward = (h, target, by) => h.h + (mod(target - h.h + 540, 360) - 180) * by;
+/** Shadow, midtone and light of [c] as a painter would mix them: the shadow cooler, the light warmer. */
+function shading(c) {
+  const h = hsvOf(c);
+  return [
+    color({ h: toward(h, 240, .12), s: Math.min(1, h.s * 1.1 + .05), v: h.v * .45 }),
+    c,
+    color({ h: toward(h, 60, .12), s: h.s * .55, v: Math.min(1, h.v * 1.15 + .15) }),
+  ];
+}
+
+/** The main colors of a picture: a 96 px copy counted in 4-bit-per-channel boxes, the most common first, near-duplicates dropped. */
+function extract(src, count = 24) {
+  const s = Math.min(1, 96 / Math.max(src.width, src.height));
+  const w = Math.max(1, Math.round(src.width * s)), h = Math.max(1, Math.round(src.height * s));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); g.drawImage(src, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, boxes = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] < 128) continue;
+    const k = (px[i] >> 4 << 8) | (px[i + 1] >> 4 << 4) | (px[i + 2] >> 4);
+    const a = boxes.get(k) || boxes.set(k, [0, 0, 0, 0]).get(k);
+    a[0]++; a[1] += px[i]; a[2] += px[i + 1]; a[3] += px[i + 2];
+  }
+  const out = [];
+  for (const a of [...boxes.values()].sort((x, y) => y[0] - x[0])) {
+    const c = rgb(a[1] / a[0], a[2] / a[0], a[3] / a[0]);
+    if (!out.some(o => dist(o, c) < 48)) out.push(c);
+    if (out.length === count) break;
+  }
+  return out;
+}
+
+// The shading wheel: every pixel of shade_ref measured against its base, then moved as the base moves.
+const REF_BASE = hsvOf(0xA2A412);
+const relight = (x, b, nb) => x <= b ? (b > 0 ? x / b * nb : nb) : nb + (x - b) / (1 - b) * (1 - nb);
+
+/** A seeded random, so the dice reshuffle and nothing else does. */
+function rng(seed) {
+  let a = seed >>> 0;
+  const next = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return { f: next, int: n => Math.floor(next() * n), weighted: w => { let x = next() * w.reduce((s, v) => s + v, 0); for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return i; } return w.length - 1; } };
+}
+
+// ---------------------------------------------------------------- state, kept by the plugin
+const post = d => window.craft ? window.craft.post(d) : console.log("post", d);
+let S = {
+  tab: 0, harmony: 0,
+  bases: [{ h: 140, s: .75, v: 1 }, { h: 20, s: 1, v: 1 }],
+  monos: [null, null],
+  slots: [[], [], []], // colors gathered in IMAGE, SPHÈRE, OMBRAGE (its bases)
+  tones: shading(0xd2643c), tone: 1,
+  shadeSel: 0, byName: false,
+  palettes: [], // { id, name, colors, weights }
+};
+let picked = -1, selected = 0, image = null, found = [], platform = "", brushColour = null;
+let saveTimer = 0;
+const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => post({ state: S }), 300); };
+const paint = c => { brushColour = c & 0xffffff; post({ paint: brushColour }); showBrush(); };
+const desktop = () => ["windows", "linux", "macos"].includes(platform);
+
+// what the plugin hands over: the state, the paint colour, a picture in parts
+const parts = {};
+window.addEventListener("message", e => {
+  const d = e.data || {};
+  if (d.platform) platform = d.platform;
+  if (d.state && typeof d.state === "object") {
+    S = { ...S, ...d.state };
+    if (S.tab === 2) S.tab = 0; // the picture isn't kept
+    screens.length = 1; render();
+  }
+  if (typeof d.colour === "number") { brushColour = d.colour; showBrush(); }
+  if (d.pickError) toast(d.pickError);
+  for (const kind of ["file", "raw"]) {
+    const p = d[kind];
+    if (!p) continue;
+    const got = parts[kind] = p.i === 0 ? { list: [] } : parts[kind] || { list: [] };
+    got.list[p.i] = p.data;
+    if (got.list.filter(x => x != null).length < p.n) continue;
+    const bytes = Uint8Array.from(atob(got.list.join("")), ch => ch.charCodeAt(0));
+    delete parts[kind];
+    if (kind === "file") loadPicture(new Blob([bytes]));
+    else {
+      const c = document.createElement("canvas"); c.width = p.w; c.height = p.h;
+      c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), p.w, p.h), 0, 0);
+      setImage(c);
+    }
+  }
+});
+
+// ---------------------------------------------------------------- small things
+const $ = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "style" && typeof v === "object") Object.assign(e.style, v);
+    else if (k === "html") e.innerHTML = v;
+    else if (k.startsWith("on")) e[k] = v;
+    else if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+};
+const css = c => hex(c);
+const capture = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch { /* a pointer already gone */ } };
+const icon = (name, color) => $("span", { html: ICONS[name] || "", style: { display: "contents", color: color || "" } });
+const iconButton = (name, title, onclick, color) => $("button", { className: "ib", title, onclick, style: { color: color || "" } }, icon(name));
+/** A tap, and a press held half a second, on any element; `at` gives where the finger came down. */
+function hold(el, onTap, onLong) {
+  let timer = 0, x0 = 0, y0 = 0, done = false;
+  el.addEventListener("pointerdown", e => {
+    const r = el.getBoundingClientRect(); x0 = e.clientX - r.left; y0 = e.clientY - r.top; done = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => { done = true; onLong && onLong(x0, y0); }, 500);
+  });
+  el.addEventListener("pointermove", e => { const r = el.getBoundingClientRect(); if (Math.hypot(e.clientX - r.left - x0, e.clientY - r.top - y0) > 10) { clearTimeout(timer); done = true; } });
+  el.addEventListener("pointerup", () => { clearTimeout(timer); if (!done) onTap && onTap(x0, y0); done = true; });
+  el.addEventListener("pointercancel", () => { clearTimeout(timer); done = true; });
+  el.addEventListener("contextmenu", e => e.preventDefault());
+  return el;
+}
+function sized(cv, w, h = w) {
+  const k = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  cv.style.width = w + "px"; cv.style.height = h + "px";
+  const g = cv.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0);
+  return g;
+}
+const outline = cs => { const l = cs.length ? cs : [0x9a9aa2]; return `linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(90deg, ${(l.length > 1 ? l : [l[0], l[0]]).map(css).join(",")}) border-box`; };
+const width = () => document.getElementById("app").clientWidth;
+
+function toast(text) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = $("div", { className: "toast", textContent: text });
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2200);
+}
+function copy(text) {
+  const done = () => toast("Copié : " + text);
+  const old = () => {
+    const a = $("textarea", { value: text, style: { position: "fixed", opacity: 0 } });
+    document.body.append(a); a.select();
+    try { document.execCommand("copy") ? done() : toast(text); } catch { toast(text); }
+    a.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+}
+function share(text) {
+  if (navigator.share) navigator.share({ text }).catch(() => {}); else copy(text);
+}
+
+/** A slider whose track shows what it does (black to the color, the hues…); value 0..1. */
+function gslider(onChange) {
+  const track = $("div", { className: "track" }), knob = $("div", { className: "knob" });
+  const el = $("div", { className: "gs" }, track, knob);
+  let value = 1;
+  const at = e => { const r = el.getBoundingClientRect(); return clamp((e.clientX - r.left - 14) / (r.width - 28)); };
+  const place = () => knob.style.left = `calc(14px + (100% - 28px) * ${value})`;
+  let held = false;
+  el.addEventListener("pointerdown", e => { capture(el, e); held = true; value = at(e); place(); onChange(value); });
+  el.addEventListener("pointerup", () => held = false);
+  el.addEventListener("pointercancel", () => held = false);
+  el.addEventListener("pointermove", e => { if (held) { value = at(e); place(); onChange(value); } });
+  const s = {
+    el,
+    get value() { return value; },
+    set(colors, v) { track.style.background = `linear-gradient(90deg, ${colors.map(css).join(",")})`; if (v != null) { value = clamp(v); place(); } return s; },
+  };
+  place();
+  return s;
+}
+const HUES = [0, 60, 120, 180, 240, 300, 360].map(h => color({ h, s: 1, v: 1 }));
+
+// ---------------------------------------------------------------- dialogs
+function dialog(title, body, actions) {
+  const veil = $("div", { className: "veil" });
+  const close = () => veil.remove();
+  veil.onpointerdown = e => { if (e.target === veil) close(); };
+  veil.append($("div", { className: "dlg" },
+    title ? $("h2", { textContent: title }) : null,
+    $("div", { className: "in" }, ...body),
+    $("div", { className: "acts" }, ...actions.map(([label, f]) => $("button", { textContent: label, onclick: () => { if (f && f() === false) return; close(); } })))));
+  document.body.append(veil);
+  return close;
+}
+function askName(current, onName) {
+  const f = $("input", { value: current, placeholder: "Nom de la palette" });
+  f.onkeydown = e => { if (e.key === "Enter") { onName(f.value.trim()); close(); } };
+  const close = dialog("Nom", [f], [["Annuler"], ["OK", () => onName(f.value.trim())]]);
+  setTimeout(() => { f.focus(); f.select(); }, 50);
+}
+function confirmBox(text, ok, f) { dialog(null, [$("div", { textContent: text, style: { fontSize: "15px", padding: "8px 0" } })], [["Annuler"], [ok, f]]); }
+/** Type a color: HEX, or red/green/blue 0-255; or take the paint colour. */
+function hexDialog(start, onApply) {
+  let asRgb = false;
+  const hexF = $("input", { value: hex(start), placeholder: "HEX" });
+  const num = v => $("input", { value: v, inputMode: "numeric", maxLength: 3, style: { flex: 1, minWidth: 0 } });
+  const r = num(R(start)), g = num(G(start)), b = num(B(start));
+  const rgbRow = $("div", { className: "row", style: { gap: "8px", display: "none" } }, r, g, b);
+  const preview = $("div", { style: { width: "40px", height: "40px", borderRadius: "10px", marginLeft: "12px", background: css(start), flex: "none" } });
+  const value = () => {
+    if (!asRgb) return parseHex(hexF.value);
+    const v = [r, g, b].map(f => parseInt(f.value, 10));
+    return v.some(isNaN) ? null : rgb(...v.map(x => clamp(x, 0, 255)));
+  };
+  const fill = c => { hexF.value = hex(c); r.value = R(c); g.value = G(c); b.value = B(c); preview.style.background = css(c); };
+  [hexF, r, g, b].forEach(f => f.oninput = () => { const c = value(); if (c != null) preview.style.background = css(c); });
+  const seg = $("div", { className: "seg" });
+  const segs = () => seg.replaceChildren(...["HEX", "RVB"].map((s, i) => $("div", {
+    className: (i === 1) === asRgb ? "on" : "", textContent: s,
+    onclick: () => { const c = value(); if (c != null) fill(c); asRgb = i === 1; hexF.style.display = asRgb ? "none" : ""; rgbRow.style.display = asRgb ? "flex" : "none"; segs(); },
+  })));
+  segs();
+  const fromBrush = brushColour == null ? null : $("div", { className: "vrow", onclick: () => fill(brushColour), style: { marginTop: "8px", gap: "10px" } },
+    $("i", { style: { width: "22px", height: "22px", borderRadius: "7px", background: css(brushColour), border: "1px solid #ffffff44" } }),
+    $("span", { textContent: "Couleur du pinceau", className: "grow" }), icon("pipette"));
+  dialog(null, [$("div", { className: "row" }, seg, preview), $("div", { style: { marginTop: "8px" } }, hexF, rgbRow), fromBrush],
+    [["Annuler"], ["Appliquer", () => { const c = value(); if (c == null) { toast("Couleur invalide"); return false; } onApply(c); }]]);
+  setTimeout(() => hexF.focus(), 50);
+}
+/** A color's values, each copied with a tap. */
+function info(c) {
+  const h = hsvOf(c);
+  const rows = [["HEX", hex(c)], ["RVB", rgbText(c)], ["TSV", `${Math.round(h.h)}°, ${Math.round(h.s * 100)} %, ${Math.round(h.v * 100)} %`]];
+  dialog(null, [
+    $("div", { style: { height: "84px", borderRadius: "14px", background: css(c), marginBottom: "8px", marginTop: "8px" } }),
+    ...rows.map(([k, s]) => $("div", { className: "vrow", onclick: () => copy(s) },
+      $("span", { textContent: k, style: { width: "48px", color: "var(--mu)", fontSize: "13px" } }),
+      $("b", { textContent: s, className: "grow", style: { fontSize: "16px", fontWeight: 600 } }), icon("copy"))),
+  ], [["Peindre avec", () => paint(c)], ["Fermer"]]);
+}
+function values(cs) {
+  dialog("Valeurs", cs.map(c => $("div", { className: "vrow", onclick: () => copy(hex(c)), style: { padding: "8px 0" } },
+    $("i", { style: { width: "32px", height: "32px", borderRadius: "8px", background: css(c), flex: "none" } }),
+    $("div", { className: "grow", style: { marginLeft: "12px" } }, $("b", { textContent: hex(c), style: { fontSize: "15px", display: "block" } }), $("small", { textContent: "RVB " + rgbText(c), style: { color: "var(--mu)" } })))),
+  [["Fermer"], ["Copier tout", () => copy(cs.map(hex).join(" "))]]);
+}
+function menu(anchor, items) {
+  const veil = $("div", { style: { position: "fixed", inset: 0, zIndex: 11 } });
+  const r = anchor.getBoundingClientRect();
+  const m = $("div", { className: "menu" }, ...items.map(([label, f]) => $("div", { textContent: label, onclick: () => { veil.remove(); f(); } })));
+  veil.onpointerdown = e => { if (e.target === veil) veil.remove(); };
+  veil.append(m); document.body.append(veil);
+  const mw = m.offsetWidth, mh = m.offsetHeight;
+  m.style.left = clamp(r.right - mw, 8, innerWidth - mw - 8) + "px";
+  m.style.top = (r.bottom + mh > innerHeight - 8 ? Math.max(8, r.top - mh) : r.bottom) + "px";
+}
+function fullscreen(c) {
+  const f = $("div", { className: "full", style: { background: css(c) }, onclick: () => f.remove() });
+  document.body.append(f);
+}
+
+// ---------------------------------------------------------------- navigation: a stack of screens, back pops
+const screens = [() => home()];
+function render() {
+  const app = document.getElementById("app");
+  const keep = app.querySelector(".scrollY")?.scrollTop || 0;
+  app.replaceChildren(screens[screens.length - 1]());
+  const sc = app.querySelector(".scrollY"); if (sc) sc.scrollTop = keep;
+}
+const open = build => { screens.push(build); render(); };
+const back = () => { if (screens.length > 1) { screens.pop(); render(); } };
+const topBar = (title, onBack, ...actions) => $("div", { className: "top" },
+  onBack ? iconButton("back", "Retour", onBack) : null, $("h1", { textContent: title }), ...actions);
+
+function showBrush() {
+  const b = document.getElementById("brush");
+  if (b) b.replaceChildren(...(brushColour == null ? [] : [$("i", { style: { background: css(brushColour) } }), $("span", { textContent: "Pinceau " + hex(brushColour) })]));
+}
+
+// ---------------------------------------------------------------- home
+const isWheel = () => S.tab < 2;
+const ryb = () => S.tab === 1;
+const monoFor = t => S.monos[t] || (S.monos[t] = monoOf(S.bases[t]));
+/** The colors on screen: the harmony's on the wheels, the gathered ones elsewhere. */
+const colors = () => isWheel() ? harmonyPoints(S.harmony, S.bases[S.tab], monoFor(S.tab)).map(p => wheelColor(ryb(), p)) : S.slots[S.tab - 2];
+
+function home() {
+  const updates = []; // what follows the colors as they change
+  const swatches = $("div", { className: "swatches" });
+  const edit = $("button", { className: "big", textContent: "Éditer", onclick: () => { const cs = colors(); if (cs.length) editor(null, cs.slice()); } });
+  const keep = $("button", { className: "big", textContent: "Enregistrer", onclick: () => { const cs = colors().slice(); if (cs.length) askName("", n => { S.palettes.unshift({ id: Date.now(), name: n, colors: cs, weights: cs.map(() => 1) }); save(); toast("Palette enregistrée"); }); } });
+  function changed() {
+    const cs = colors();
+    swatchRow(swatches, cs);
+    for (const b of [edit, keep]) { b.style.background = outline(cs); b.disabled = !cs.length; }
+    updates.forEach(f => f());
+    save();
+  }
+  const tabs = $("div", { className: "tabs" }, ...["RVB", "RYB", "IMAGE", "SPHÈRE", "OMBRAGE"].map((s, i) => $("div", {
+    className: i === S.tab ? "on" : "", textContent: s, onclick: () => { if (S.tab !== i) { S.tab = i; picked = -1; selected = 0; save(); render(); } },
+  })));
+  const body = $("div", {}, tabs);
+  [wheelTab, wheelTab, imageTab, sphereTab, shadeTab][S.tab](body, changed, updates);
+  // IMAGE, SPHÈRE and OMBRAGE show their colors already
+  if (isWheel()) body.append(swatches, $("div", { className: "hint", textContent: "Touche une couleur pour peindre avec, appui long pour ses valeurs." }));
+  changed();
+
+  const more = iconButton("more", "Plus", () => menu(more, [
+    ["Copier les HEX", () => copy(colors().map(hex).join(" "))],
+    ["Partager la palette", () => share(colors().map(hex).join("\n"))],
+    ["Couleur au hasard", () => {
+      if (S.tab > 1) S.tab = 0;
+      S.bases[S.tab] = { h: Math.random() * 360, s: .45 + Math.random() * .5, v: S.tab === 0 ? .75 + Math.random() * .25 : S.bases[S.tab].v };
+      S.monos[S.tab] = null; render();
+    }],
+    ["À propos", () => dialog(`ColorFlows ${VERSION}`, [$("div", { textContent: "Harmonies de couleurs, palettes d'images et ombrages, dans ProCraft.\nLibre et open source (MIT).\ngithub.com/Iurika-N-T-R/ColorFlows", style: { whiteSpace: "pre-line", lineHeight: 1.5 } })], [["OK"]])],
+  ]));
+  const screen = $("div", { className: "screen" },
+    $("div", { className: "top" },
+      $("div", { className: "brushchip", id: "brush" }),
+      $("button", { className: "pill", onclick: () => open(palettes) }, icon("swatches"), "Palettes"), more),
+    $("div", { className: "scrollY" }, body),
+    $("div", { className: "bottom" }, edit, keep));
+  setTimeout(showBrush);
+  return screen;
+}
+
+/** One square per color with its hex under it; a tap paints with it, a long press shows its values. */
+function swatchRow(row, cs, onTap = c => paint(c), onLong = c => info(c), extra) {
+  const size = cs.length > 4 ? 48 : 60;
+  row.replaceChildren(...cs.map((c, i) => {
+    const sq = $("b", { style: { width: size + "px", height: size + "px", background: css(c) } }, extra ? extra(c) : null);
+    return hold($("div", { className: "swatch" }, sq, $("span", { textContent: hex(c) })), () => onTap(c, i), () => onLong(c, i));
+  }));
+}
+
+// ---------------------------------------------------------------- RVB / RYB
+/** A harmony as a tiny dashed wheel with its points joined, like a constellation; on draws it solid. */
+function harmonyIcon(hi, on) {
+  const cv = $("canvas"), s = 46, g = sized(cv, s);
+  const cx = s / 2, cy = s / 2, r = s / 2 - 3;
+  g.strokeStyle = g.fillStyle = on ? "#fff" : "#8a8a8e"; g.lineCap = "round";
+  if (on) { g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, r + 1, 0, 7); g.stroke(); }
+  g.lineWidth = 3;
+  for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(cx, cy, r - 5, (i * 30 + 4) * Math.PI / 180, (i * 30 + 24) * Math.PI / 180); g.stroke(); }
+  const rr = r - 5;
+  const pts = hi === MONO ? [[90, .1], [90, .5], [90, .9]] : HARMONIES[hi][1].map(t => [90 + t, 1]);
+  const xy = pts.map(([a, f]) => [cx + rr * f * Math.cos(a * Math.PI / 180), cy - rr * f * Math.sin(a * Math.PI / 180)]);
+  g.lineWidth = 1.5;
+  g.beginPath();
+  if (hi === MONO) { g.moveTo(...xy[0]); g.lineTo(...xy[2]); }
+  else for (let i = 0; i < xy.length; i++) if (xy.length > 2 || i === 0) { g.moveTo(...xy[i]); g.lineTo(...xy[(i + 1) % xy.length]); }
+  g.stroke();
+  for (const [x, y] of xy) { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
+  return cv;
+}
+
+function wheelTab(body, changed, updates) {
+  const t = S.tab, isRyb = ryb();
+  const isMono = () => S.harmony === MONO;
+  const turns = () => HARMONIES[S.harmony][1];
+  const base = () => S.bases[t];
+  const mono = () => monoFor(t);
+  const points = () => harmonyPoints(S.harmony, base(), mono());
+  // the color the slider and the pipette work on: the base, or in monochrome the marker touched last
+  const cur = () => points()[selected] || base();
+  const put = p => { if (selected === 0) S.bases[t] = p; else mono()[selected - 1] = p; };
+  const shades = () => isRyb && !isMono();
+
+  const size = Math.min(380, width() - 24);
+  const cv = $("canvas", { style: { margin: "0 auto" } }), g = sized(cv, size);
+  const cx = size / 2, cy = size / 2, r = size / 2 - 14, ring = r * .16;
+  const track = isRyb ? r - ring / 2 : r;
+  const frac = p => isRyb && !isMono() ? 1 : p.s;
+  const at = (h, f) => { const a = h * Math.PI / 180; return [cx + track * f * Math.cos(a), cy - track * f * Math.sin(a)]; };
+
+  // the RGB disc, made once: hue around, saturation out from the white centre; the value is a black veil over it
+  let disc = null;
+  function discImage() {
+    if (disc) return disc;
+    const k = window.devicePixelRatio || 1, n = Math.round(size * k), img = new ImageData(n, n), Rk = r * k;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = x - cx * k, dy = cy * k - y, d = Math.hypot(dx, dy);
+      if (d > Rk + 1) continue;
+      const [rr, gg, bb] = hsvToRgb(Math.atan2(dy, dx) * 180 / Math.PI, Math.min(1, d / Rk), 1);
+      const i = (y * n + x) * 4;
+      img.data[i] = rr; img.data[i + 1] = gg; img.data[i + 2] = bb; img.data[i + 3] = d > Rk ? Math.round((Rk + 1 - d) * 255) : 255;
+    }
+    disc = document.createElement("canvas"); disc.width = disc.height = n;
+    disc.getContext("2d").putImageData(img, 0, 0);
+    return disc;
+  }
+  function draw() {
+    g.clearRect(0, 0, size, size);
+    if (!isRyb) {
+      g.drawImage(discImage(), 0, 0, size, size);
+      g.fillStyle = `rgba(0,0,0,${1 - cur().v})`;
+      g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    } else {
+      g.lineWidth = ring;
+      for (let i = 0; i < 12; i++) {
+        g.strokeStyle = css(wheelColor(true, { h: i * 30, s: base().s, v: base().v }));
+        const a = (-(i * 30) - 15) * Math.PI / 180;
+        g.beginPath(); g.arc(cx, cy, r - ring / 2, a, a + 30.5 * Math.PI / 180); g.stroke();
+      }
+    }
+    // the lines from the center to each color, then the markers, the one being moved last so it is on top
+    const pts = points();
+    g.lineWidth = 1.5; g.strokeStyle = "#ffffff66";
+    for (const p of pts) { const [x, y] = at(p.h, frac(p)); g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); }
+    for (const i of pts.map((_, i) => i).sort((a, b) => (a === selected) - (b === selected))) {
+      const [x, y] = at(pts[i].h, frac(pts[i]));
+      g.beginPath(); g.arc(x, y, 13, 0, 7);
+      if (i === selected) {
+        // the one being moved: an open ring, the color shows through
+        g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
+        g.beginPath(); g.arc(x, y, 15, 0, 7); g.lineWidth = 1.5; g.strokeStyle = "#00000088"; g.stroke();
+      } else {
+        g.fillStyle = css(wheelColor(isRyb, pts[i])); g.fill();
+        g.lineWidth = 2; g.strokeStyle = "#ffffffdd"; g.stroke();
+      }
+    }
+  }
+  let drag = -1;
+  function move(ex, ey) {
+    const dx = ex - cx, dy = cy - ey;
+    const a = Math.atan2(dy, dx) * 180 / Math.PI, far = clamp(Math.hypot(dx, dy) / track);
+    if (isMono()) {
+      // one hue for all; the touched one alone moves in or out
+      const h = mod(a, 360);
+      selected = drag;
+      if (drag === 0) S.bases[t] = { h, s: far, v: base().v };
+      else { S.bases[t] = { ...base(), h }; mono()[drag - 1] = { ...mono()[drag - 1], s: far }; }
+    } else {
+      // only the base's own distance sets the saturation, the others keep their turn from it
+      const h = mod(a - (turns()[drag] || 0), 360);
+      S.bases[t] = { h, s: drag === 0 && !isRyb ? far : base().s, v: base().v };
+    }
+    changed();
+  }
+  cv.addEventListener("pointerdown", e => {
+    capture(cv, e);
+    const pts = points();
+    let best = 0, bd = Infinity;
+    pts.forEach((p, i) => { const [x, y] = at(p.h, frac(p)), d = Math.hypot(x - e.offsetX, y - e.offsetY); if (d < bd) { bd = d; best = i; } });
+    // the nearest marker under the finger, else the base jumps where it touched
+    drag = bd < 36 ? best : 0;
+    move(e.offsetX, e.offsetY);
+  });
+  cv.addEventListener("pointermove", e => { if (drag >= 0) move(e.offsetX, e.offsetY); });
+  cv.addEventListener("pointerup", () => drag = -1);
+  cv.addEventListener("pointercancel", () => drag = -1);
+
+  // RYB: left darkens toward black, right lightens toward white, the pure hue in the middle.
+  // Monochrome sets the saturation by the marker's place, so its slider is the value alone.
+  const pos = b => !shades() ? b.v : b.v < 1 ? (b.v - .15) / .85 * .5 : .5 + (1 - b.s) / .85 * .5;
+  const from = (x, b) => !shades() ? { ...b, v: x } : x < .5 ? { ...b, s: 1, v: .15 + .85 * x / .5 } : { ...b, s: 1 - .85 * (x - .5) / .5, v: 1 };
+  const slider = gslider(x => { put(from(x, cur())); changed(); });
+  updates.push(() => {
+    const b = cur();
+    slider.set(shades() ? [0, wheelColor(isRyb, { h: b.h, s: 1, v: 1 }), 0xffffff] : [0, wheelColor(isRyb, { ...b, v: 1 })], pos(b));
+  }, draw);
+
+  const icons = $("div", { className: "icons" }, ...HARMONIES.map((_, i) => {
+    const c = harmonyIcon(i, i === S.harmony);
+    c.title = HARMONIES[i][0];
+    c.onclick = () => { S.harmony = i; selected = 0; render(); };
+    return c;
+  }));
+  body.append(
+    $("div", { className: "scrollX" }, icons),
+    $("div", { className: "label", textContent: HARMONIES[S.harmony][0] }),
+    $("div", { className: "row", style: { padding: "8px 12px 0" } },
+      iconButton("swap", "Couleur suivante", () => {
+        const pts = points();
+        if (isMono()) selected = (selected + 1) % pts.length;
+        // the next color of the harmony becomes the one moved by the finger
+        else if (pts.length > 1) S.bases[t] = { ...pts[1], h: mod(pts[1].h, 360) };
+        changed();
+      }),
+      $("div", { className: "grow" }),
+      iconButton("pipette", "Saisir une couleur", () => hexDialog(wheelColor(isRyb, cur()), c => {
+        const p = wheelPoint(isRyb, c);
+        // in monochrome a typed color sets the hue of all three
+        if (isMono()) S.bases[t] = { ...base(), h: p.h };
+        put(p); changed();
+      }))),
+    $("div", { style: { padding: "0 12px" } }, cv),
+    isRyb ? $("div", { className: "row drop", style: { margin: "10px 20px 0" } }, icon("drop", "var(--mu)"), $("div", { className: "grow" }, slider.el), icon("drop"))
+      : $("div", { style: { margin: "10px 20px 0" } }, slider.el),
+  );
+  setTimeout(() => icons.children[S.harmony].scrollIntoView({ inline: "center", block: "nearest" }));
+}
+
+// ---------------------------------------------------------------- IMAGE and SPHÈRE: colors gathered in slots
+/** Rows of 6, the next empty one dashed. A filled slot tapped paints and is the one the next color replaces. */
+function slotRow(list, changed) {
+  const box = $("div", { className: "slots" });
+  function fill() {
+    const idx = [...Array(list.length + 1).keys()];
+    const rows = [];
+    for (let k = 0; k < idx.length; k += 6) rows.push(idx.slice(k, k + 6));
+    box.replaceChildren(...rows.map(rw => $("div", { className: "row" }, ...[0, 1, 2, 3, 4, 5].map(k => {
+      const i = rw[k];
+      if (i == null) return $("div", { style: { cursor: "default" } });
+      const c = list[i];
+      if (c == null) return $("div", { className: "empty", textContent: "+" });
+      return hold($("div", { textContent: hex(c).slice(1), style: { background: css(c), color: css(onColor(c)), boxShadow: i === picked ? "0 0 0 3px #fff inset" : "" } }),
+        () => { picked = picked === i ? -1 : i; paint(c); fill(); }, () => info(c));
+    }))));
+  }
+  box.fill = fill;
+  fill();
+  return box;
+}
+function gather(list, c, row, changed) {
+  if (picked >= 0 && picked < list.length) { list[picked] = c; picked = -1; } else list.push(c);
+  row.fill(); changed();
+}
+/** Empties the slot picked, else the last one. */
+function unslot(list, row, changed) {
+  if (!list.length) return;
+  list.splice(picked >= 0 && picked < list.length ? picked : list.length - 1, 1); picked = -1;
+  row.fill(); changed();
+}
+
+// a picture comes from the system's picker (through the plugin, or the page's own on the desktop) or from the layer
+const fileInput = document.getElementById("file");
+fileInput.onchange = () => { const f = fileInput.files[0]; fileInput.value = ""; if (f) loadPicture(f); };
+function chooseImage() {
+  if (desktop()) fileInput.click();
+  else post({ pick: true });
+}
+function loadPicture(blob) {
+  const url = URL.createObjectURL(blob), im = new Image();
+  im.onload = () => { URL.revokeObjectURL(url); setImage(im); };
+  im.onerror = () => { URL.revokeObjectURL(url); toast("Image illisible"); };
+  im.src = url;
+}
+function setImage(src) {
+  // about 1600 px on the long side: plenty to point at, light on memory
+  const s = Math.min(1, 1600 / Math.max(src.width, src.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(src.width * s)); c.height = Math.max(1, Math.round(src.height * s));
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  image = c; found = extract(c);
+  S.tab = 2; screens.length = 1; render();
+}
+
+/** Colors in rows of 8, a tap uses one. */
+function grid(cs, onTap) {
+  const rows = [];
+  for (let k = 0; k < cs.length; k += 8) rows.push($("div", { className: "row" }, ...[...Array(8).keys()].map(i => {
+    const c = cs[k + i];
+    return c == null ? $("div") : $("div", { className: "c", style: { background: css(c) }, onclick: () => onTap(c) });
+  })));
+  return $("div", { className: "grid" }, ...rows);
+}
+
+function imageTab(body, changed) {
+  const list = S.slots[0];
+  const slots = slotRow(list, changed);
+  if (!image) {
+    body.append(
+      $("div", { className: "pickbox", onclick: chooseImage }, icon("image"), $("b", { textContent: "Choisir une image" }), $("small", { textContent: "Touche l'image pour prendre une couleur, ses couleurs principales s'affichent dessous" })),
+      $("div", { className: "center", style: { marginTop: "10px" } }, $("div", { className: "chipbtn", textContent: "Prendre le calque actuel", onclick: () => post({ layer: true }) })));
+  } else {
+    // the picture fitted in, the color under the finger in a ring above it
+    const w = width() - 32, h = 320;
+    const cv = $("canvas"), g = sized(cv, w, h);
+    const k = Math.min(w / image.width, h / image.height), iw = image.width * k, ih = image.height * k, ox = (w - iw) / 2, oy = (h - ih) / 2;
+    const px = image.getContext("2d");
+    let col = 0;
+    function draw(lx, ly) {
+      g.clearRect(0, 0, w, h);
+      g.drawImage(image, ox, oy, iw, ih);
+      if (lx == null) return;
+      const y = Math.max(30, ly - 56);
+      g.beginPath(); g.arc(lx, y, 26, 0, 7); g.fillStyle = css(col); g.fill();
+      g.lineWidth = 4; g.strokeStyle = "#fff"; g.stroke();
+      g.lineWidth = 1.5; g.beginPath(); g.arc(lx, ly, 6, 0, 7); g.stroke();
+    }
+    function pick(e) {
+      const x = Math.floor((e.offsetX - ox) / k), y = Math.floor((e.offsetY - oy) / k);
+      if (x < 0 || y < 0 || x >= image.width || y >= image.height) return false;
+      const d = px.getImageData(x, y, 1, 1).data;
+      col = rgb(d[0], d[1], d[2]);
+      draw(e.offsetX, e.offsetY);
+      return true;
+    }
+    let down = false;
+    cv.addEventListener("pointerdown", e => { capture(cv, e); down = pick(e); });
+    cv.addEventListener("pointermove", e => { if (down) pick(e); });
+    cv.addEventListener("pointerup", e => { if (down && pick(e)) { gather(list, col, slots, changed); paint(col); } down = false; });
+    draw();
+    body.append(
+      $("div", { style: { position: "relative", margin: "0 16px" } }, cv,
+        $("button", { className: "ib", title: "Fermer l'image", style: { position: "absolute", right: "4px", top: "4px", background: "#00000099" }, onclick: () => { image = null; found = []; render(); } }, icon("close"))),
+      $("div", { className: "row", style: { padding: "6px 8px 0" } },
+        iconButton("delete", "Retirer la couleur", () => unslot(list, slots, changed)),
+        iconButton("shuffle", "Palette de l'image", () => { list.splice(0, list.length, ...found.slice(0, 6)); picked = -1; slots.fill(); changed(); }),
+        $("div", { className: "grow" }),
+        $("div", { className: "chipbtn", textContent: "Calque", title: "Prendre le calque actuel", onclick: () => post({ layer: true }) }),
+        iconButton("image", "Autre image", chooseImage)),
+      grid(found, c => { gather(list, c, slots, changed); paint(c); }));
+  }
+  body.append(slots, $("div", { className: "hint", textContent: "Touche une case pour peindre avec et la remplacer ensuite, appui long pour ses valeurs" }));
+}
+
+/**
+ * The painter's sphere: shadow, midtone and light are three colors of their own; the one tapped is
+ * changed with the sliders, and the ball is painted with all three. Touching the ball picks a shade.
+ */
+function sphereTab(body, changed) {
+  const list = S.slots[1];
+  const slots = slotRow(list, changed);
+  const size = Math.min(260, width() - 32);
+  const cv = $("canvas", { style: { margin: "0 auto" } }), g = sized(cv, size);
+  let ball = null, ballPx = null, pickedShade = S.tones[1], fx = -1, fy = -1;
+  function renderBall() {
+    const n = Math.min(Math.round(size * (window.devicePixelRatio || 1)), 360);
+    const [shadow, mid, light] = S.tones, img = new ImageData(n, n), r = n / 2;
+    // light from the top left, a little in front
+    const lx = -.5, ly = -.6, lz = .4, ll = Math.hypot(lx, ly, lz);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const nx = (x - r + .5) / r, ny = (y - r + .5) / r, q = nx * nx + ny * ny;
+      if (q > 1) continue;
+      const nz = Math.sqrt(1 - q);
+      const lam = clamp((nx * lx + ny * ly + nz * lz) / ll, -1, 1);
+      // the midtone where the ball faces us, the light only on the side turned to the lamp
+      const k = .35;
+      let c = lam < k ? mix(shadow, mid, Math.pow((lam + 1) / (k + 1), 1.4)) : mix(mid, light, Math.pow((lam - k) / (1 - k), 1.3));
+      const t = (lam + 1) / 2;
+      // light bouncing back on the rim of the shadow side
+      c = mix(c, mid, Math.pow(1 - nz, 3) * (1 - t) * .35);
+      const i = (y * n + x) * 4;
+      img.data[i] = R(c); img.data[i + 1] = G(c); img.data[i + 2] = B(c);
+      img.data[i + 3] = Math.round(clamp((1 - Math.sqrt(q)) * r) * 255);
+    }
+    ball = document.createElement("canvas"); ball.width = ball.height = n;
+    ballPx = ball.getContext("2d"); ballPx.putImageData(img, 0, 0);
+  }
+  function draw() {
+    g.clearRect(0, 0, size, size);
+    g.drawImage(ball, 0, 0, size, size);
+    // the picked shade as a disc in the middle, or where the finger is
+    const x = fx < 0 ? size / 2 : fx, y = fy < 0 ? size / 2 : fy;
+    g.beginPath(); g.arc(x, y, 22, 0, 7); g.fillStyle = css(pickedShade); g.fill();
+    g.lineWidth = 2; g.strokeStyle = "#ffffff55"; g.stroke();
+  }
+  function touch(e) {
+    const r = size / 2, dx = e.offsetX - r, dy = e.offsetY - r;
+    const k = Math.min(1, (r - 2) / Math.max(1, Math.hypot(dx, dy))); // kept inside the ball
+    fx = r + dx * k; fy = r + dy * k;
+    const n = ball.width, d = ballPx.getImageData(clamp(Math.floor(fx / size * n), 0, n - 1), clamp(Math.floor(fy / size * n), 0, n - 1), 1, 1).data;
+    pickedShade = rgb(d[0], d[1], d[2]);
+    draw(); bar();
+  }
+  let down = false;
+  cv.addEventListener("pointerdown", e => { capture(cv, e); down = true; touch(e); });
+  cv.addEventListener("pointermove", e => { if (down) touch(e); });
+  cv.addEventListener("pointerup", e => { if (down) { touch(e); paint(pickedShade); } down = false; });
+
+  // before / now: the last kept color, the one under the finger
+  const before = $("div", { className: "grow" }), now = $("div", { className: "grow" });
+  const bar = () => { before.style.background = css(list.length ? list[list.length - 1] : pickedShade); now.style.background = css(pickedShade); };
+  const trio = $("div", { className: "trio" });
+  // the hue kept apart: a grey has none, and turning the saturation back up must find it again
+  let hh = hsvOf(S.tones[S.tone]).h;
+  const hue = gslider(x => { hh = x * 360; const k = hsvOf(S.tones[S.tone]); set({ h: hh, s: sat.value, v: vel.value }); });
+  const sat = gslider(x => set({ h: hh, s: x, v: vel.value }));
+  const vel = gslider(x => set({ h: hh, s: sat.value, v: x }));
+  hue.set(HUES);
+  function tracks() {
+    const k = hsvOf(S.tones[S.tone]);
+    hue.set(HUES, hh / 360);
+    sat.set([color({ h: hh, s: 0, v: k.v }), color({ h: hh, s: 1, v: k.v })], k.s);
+    vel.set([0, color({ h: hh, s: k.s, v: 1 })], k.v);
+  }
+  function fillTrio() {
+    trio.replaceChildren(...[["moon", "Ombre"], ["drop", "Ton moyen"], ["sun", "Lumière"]].map(([ic, n], i) => {
+      const on = i === S.tone, s = on ? 30 : 24;
+      return hold($("div", { title: n }, icon(ic, on ? "#fff" : "var(--mu)"),
+        $("i", { style: { width: s + "px", height: s + "px", borderRadius: "14px", background: css(S.tones[i]), border: on ? "3px solid #fff" : "1px solid #ffffff44" } })),
+        () => { S.tone = i; hh = hsvOf(S.tones[i]).h; fillTrio(); tracks(); paint(S.tones[i]); save(); },
+        () => { gather(list, S.tones[i], slots, changed); bar(); });
+    }));
+  }
+  const retone = () => { renderBall(); pickedShade = S.tones[1]; fx = fy = -1; draw(); fillTrio(); bar(); save(); };
+  function set(k) { S.tones[S.tone] = color(k); retone(); tracks(); }
+  const auto = () => { S.tones = shading(S.tones[1]); hh = hsvOf(S.tones[S.tone]).h; retone(); tracks(); };
+  renderBall(); draw(); fillTrio(); tracks(); bar();
+
+  body.append(
+    $("div", { className: "row", style: { padding: "0 12px 8px" } },
+      iconButton("delete", "Retirer la couleur", () => { unslot(list, slots, changed); bar(); }),
+      $("div", { className: "row grow", style: { alignItems: "stretch", height: "28px", margin: "0 8px", borderRadius: "8px", overflow: "hidden", background: "var(--surf2)" } }, before, now),
+      // a typed color becomes the midtone, its shadow and light worked out from it
+      iconButton("pipette", "Saisir le ton moyen", () => hexDialog(S.tones[1], c => { S.tones[1] = c; auto(); }))),
+    cv,
+    $("div", { className: "row", style: { margin: "8px 16px 0" } },
+      $("div", { className: "chipbtn", textContent: "Auto", title: "Ombre et lumière depuis le ton moyen", onclick: auto }),
+      $("div", { className: "grow" }),
+      $("div", { className: "addbtn", onclick: () => { gather(list, pickedShade, slots, changed); bar(); } }, icon("plus"), "Ajouter")),
+    trio,
+    $("div", { className: "sliders", style: { margin: "6px 16px 0" } }, hue.el, sat.el, vel.el),
+    slots,
+    $("div", { className: "hint", textContent: "Touche un ton pour le régler, appui long pour l'ajouter.\nTouche la sphère pour choisir une nuance et peindre avec." }));
+}
+
+// ---------------------------------------------------------------- OMBRAGE
+let shadeRef = null; // the reference picture, each pixel's hue, saturation and value
+function loadShadeRef(done) {
+  if (shadeRef) return done();
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data, n = c.width * c.height;
+    const hs = new Float32Array(n), ss = new Float32Array(n), vs = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const p = hsvOf((px[i * 4] << 16) | (px[i * 4 + 1] << 8) | px[i * 4 + 2]); hs[i] = p.h; ss[i] = p.s; vs[i] = p.v; }
+    shadeRef = { w: c.width, h: c.height, hs, ss, vs };
+    done();
+  };
+  im.src = "shade_ref.jpg";
+}
+/**
+ * The shading wheel of the image. Several base colors are kept in a row: the one tapped is the one
+ * shown and changed by the sliders, "+" adds another.
+ */
+function shadeTab(body, changed) {
+  const bs = S.slots[2];
+  if (!bs.length) bs.push(0xA2A412);
+  S.shadeSel = clamp(S.shadeSel, 0, bs.length - 1);
+  let hh = hsvOf(bs[S.shadeSel]).h; // kept apart so a grey doesn't lose it
+
+  const size = Math.min(380, width() - 32);
+  const cv = $("canvas", { style: { margin: "0 auto" } }), g = sized(cv, size);
+  const row = $("div", { className: "bases" });
+  let out = null, img = null, buf = null;
+  function wheel() {
+    if (!shadeRef) return;
+    const { w, h, hs, ss, vs } = shadeRef, n = w * h;
+    if (!img) { buf = document.createElement("canvas"); buf.width = w; buf.height = h; img = new ImageData(w, h); out = img.data; }
+    const b = hsvOf(bs[S.shadeSel]), r = REF_BASE, dh = hh - r.h;
+    const ccx = w / 2, ccy = h / 2, rr = Math.min(ccx, ccy) - 1;
+    for (let i = 0; i < n; i++) {
+      const x = i % w - ccx, y = (i / w | 0) - ccy, j = i * 4;
+      // the picture's white corners left out: only the wheel is drawn
+      if (x * x + y * y > rr * rr) { out[j + 3] = 0; continue; }
+      const [cr, cg, cb] = hsvToRgb(hs[i] + dh, relight(ss[i], r.s, b.s), relight(vs[i], r.v, b.v));
+      out[j] = cr; out[j + 1] = cg; out[j + 2] = cb; out[j + 3] = 255;
+    }
+    buf.getContext("2d").putImageData(img, 0, 0);
+    g.clearRect(0, 0, size, size);
+    g.imageSmoothingQuality = "high";
+    g.drawImage(buf, 0, 0, size, size);
+  }
+  function colourAt(x, y) {
+    if (!out) return null;
+    const { w, h } = shadeRef, i = (clamp(Math.floor(y / size * h), 0, h - 1) * w + clamp(Math.floor(x / size * w), 0, w - 1)) * 4;
+    return out[i + 3] ? rgb(out[i], out[i + 1], out[i + 2]) : null;
+  }
+  // a tap paints with the tone touched; a long press makes it the current base
+  hold(cv, (x, y) => { const c = colourAt(x, y); if (c != null) paint(c); }, (x, y) => { const c = colourAt(x, y); if (c != null) pick(c); });
+
+  const hue = gslider(x => { hh = x * 360; set({ h: hh, s: sat.value, v: vel.value }); });
+  const sat = gslider(x => set({ h: hh, s: x, v: vel.value }));
+  const vel = gslider(x => set({ h: hh, s: sat.value, v: x }));
+  function fill() {
+    row.replaceChildren(...bs.map((c, k) => {
+      const on = k === S.shadeSel, s = on ? 44 : 36;
+      return hold($("div", { className: "base", title: hex(c), style: { width: s + "px", height: s + "px", background: css(c), border: on ? "3px solid #fff" : "1px solid #ffffff44" } }),
+        () => select(k),
+        // a long press removes it, the last one stays
+        () => { if (bs.length > 1) { bs.splice(k, 1); select(k < S.shadeSel ? S.shadeSel - 1 : Math.min(S.shadeSel, bs.length - 1)); } });
+    }), iconButton("plus", "Ajouter une couleur de base", () => { bs.push(bs[S.shadeSel]); select(bs.length - 1); }));
+  }
+  function sync() {
+    const k = hsvOf(bs[S.shadeSel]);
+    hue.set(HUES, hh / 360);
+    sat.set([color({ h: hh, s: 0, v: k.v }), color({ h: hh, s: 1, v: k.v })], k.s);
+    vel.set([0, color({ h: hh, s: k.s, v: 1 })], k.v);
+    wheel(); fill(); changed();
+  }
+  function put(c) { bs[S.shadeSel] = c; sync(); }
+  function set(k) { put(color(k)); }
+  function pick(c) { hh = hsvOf(c).h; put(c); }
+  function select(k) { S.shadeSel = k; hh = hsvOf(bs[k]).h; sync(); }
+
+  body.append(
+    $("div", { className: "row", style: { padding: "0 12px 6px" } },
+      $("div", { className: "scrollX grow" }, row),
+      iconButton("pipette", "Saisir la couleur de base", () => hexDialog(bs[S.shadeSel], pick))),
+    cv,
+    $("div", { className: "sliders", style: { margin: "12px 16px 0" } }, hue.el, sat.el, vel.el),
+    $("div", { className: "hint", textContent: "Touche une base pour passer dessus, + pour en ajouter, appui long pour la retirer.\nTouche la roue : peint avec. Appui long : en fait la base." }));
+  sync();
+  loadShadeRef(wheel);
+}
+
+// ---------------------------------------------------------------- "Modifier les couleurs": the palette tried on patterns
+const PATTERNS = ["DOTS", "SHAPES", "WAVES", "GRADIENT", "FLAT"];
+const FLAT = 4, WAVES = 2, GRADIENT = 3;
+
+function drawPattern(g, kind, W, H, cs, ws, seed, sel) {
+  g.clearRect(0, 0, W, H);
+  if (!cs.length) return;
+  const rnd = rng(seed * 31 + kind);
+  const w = ws.length === cs.length ? ws : cs.map(() => 1);
+  const pick = () => css(cs[rnd.weighted(w)]);
+  g.lineCap = "round"; g.lineJoin = "round";
+  if (kind === 0) { // dots, every other column half a step down
+    const cols = 6, cw = W / cols, rad = cw * .4;
+    for (let i = 0; i < cols; i++) {
+      let y = i % 2 === 0 ? rad + cw * .1 : 0;
+      while (y - rad < H) { g.fillStyle = pick(); g.beginPath(); g.arc(cw * i + cw / 2, y, rad, 0, 7); g.fill(); y += cw * 1.05; }
+    }
+  } else if (kind === 1) { // shapes
+    const cell = 92, nx = Math.max(1, Math.floor(W / cell)), ny = Math.max(1, Math.floor(H / cell)), cwid = W / nx, chei = H / ny;
+    for (let gy = 0; gy < ny; gy++) for (let gx = 0; gx < nx; gx++) {
+      const x = cwid * gx + cwid * (.3 + rnd.f() * .4), y = chei * gy + chei * (.3 + rnd.f() * .4);
+      const s = Math.min(cwid, chei) * (.25 + rnd.f() * .2);
+      shape(g, rnd.int(8), x, y, s, rnd.f() * 360, pick(), pick());
+    }
+  } else if (kind === WAVES) { // from the top down: each band fills from its wavy top edge to the bottom
+    const bands = 7, step = H / (bands - 1);
+    for (let i = -1; i <= bands; i++) {
+      const top = step * (i - .5), amp = step * (.25 + rnd.f() * .35), ph = rnd.f() * 6.28, f = (1.2 + rnd.f()) * 6.28 / W;
+      g.beginPath(); g.moveTo(0, H);
+      for (let x = 0; x <= W + 4; x += 4) g.lineTo(x, top + amp * Math.sin(x * f + ph));
+      g.lineTo(W, H); g.closePath();
+      g.fillStyle = css(cs[mod(i + seed, cs.length)]); g.fill();
+    }
+  } else if (kind === GRADIENT) {
+    const gap = 8, stripH = H * .16, arr = cs.length === 1 ? [cs[0], cs[0]] : cs;
+    const grad = (x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); arr.forEach((c, i) => gr.addColorStop(i / (arr.length - 1), css(c))); return gr; };
+    g.fillStyle = grad(0, 0, W, 0); g.fillRect(0, 0, W, stripH);
+    g.fillStyle = grad(0, stripH + gap, 0, H); g.fillRect(0, stripH + gap, W, H - stripH - gap);
+  } else { g.fillStyle = css(cs[clamp(sel, 0, cs.length - 1)]); g.fillRect(0, 0, W, H); }
+}
+// ponytail: 8 hand-made shapes; more kinds is just more branches
+function shape(g, k, x, y, s, rot, a, b) {
+  g.save(); g.translate(x, y); g.rotate(rot * Math.PI / 180); g.translate(-x, -y);
+  const tri = (f) => { g.beginPath(); g.moveTo(x, y - s * f); g.lineTo(x + s * f * .9, y + s * f * .6); g.lineTo(x - s * f * .9, y + s * f * .6); g.closePath(); g.fill(); };
+  if (k === 0) { g.fillStyle = a; g.beginPath(); g.arc(x, y, s * .7, 0, 7); g.fill(); }
+  else if (k === 1) { g.strokeStyle = a; g.lineWidth = s * .3; g.beginPath(); g.arc(x, y, s * .6, 0, 7); g.stroke(); }
+  else if (k === 2) [1, .65, .32].forEach((f, i) => { g.fillStyle = i % 2 === 0 ? a : b; tri(f); }); // a triangle in a triangle
+  else if (k === 3) [.8, .55, .3].forEach((f, i) => { g.fillStyle = i % 2 === 0 ? a : b; g.fillRect(x - s * f, y - s * f, 2 * s * f, 2 * s * f); }); // a square in a square
+  else if (k === 4) { g.lineWidth = s * .28; for (let i = 0; i <= 2; i++) { g.strokeStyle = i % 2 === 0 ? a : b; const o = (i - 1) * s * .32; g.beginPath(); g.moveTo(x - s, y + o); g.lineTo(x + s, y + o); g.stroke(); } } // pills
+  else if (k === 5) { g.lineWidth = s * .2; g.strokeStyle = a; g.beginPath(); g.moveTo(x - s, y); for (let i = 1; i <= 4; i++) g.lineTo(x - s + i * s / 2, i % 2 === 1 ? y - s * .4 : y + s * .4); g.stroke(); } // zigzag
+  else if (k === 6) { g.lineWidth = 3; g.strokeStyle = a; g.beginPath(); g.arc(x, y, s * .7, 0, Math.PI); g.stroke(); }
+  else { g.fillStyle = a; g.beginPath(); g.moveTo(x, y - s * .7); g.lineTo(x + s * .7, y + s * .5); g.lineTo(x - s * .7, y + s * .5); g.closePath(); g.fill(); }
+  g.restore();
+}
+
+/** How much of each color: one segment per color, as wide as its share. Dragging a border trades between its neighbours; a tap picks a segment. */
+function shareBar(onChange, onSelect) {
+  const cv = $("canvas");
+  let cs = [], ws = [], sel = -1, W = 0, Hh = 22, g = null, border = -1, downX = 0;
+  const edges = () => { const tot = ws.reduce((a, b) => a + b, 0) || 1; let acc = 0; return ws.map(w => (acc += w) / tot * W); };
+  function draw() {
+    if (!g) return;
+    g.clearRect(0, 0, W, Hh);
+    if (!cs.length || ws.length !== cs.length) return;
+    const r = Hh / 2;
+    g.save(); g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, Hh, r) : g.rect(0, 0, W, Hh); g.clip();
+    let x0 = 0;
+    edges().forEach((x1, i) => {
+      g.fillStyle = css(cs[i]); g.fillRect(x0, 0, x1 - x0 + .5, Hh);
+      if (i === sel) { g.fillStyle = css(onColor(cs[i])); g.beginPath(); g.arc((x0 + x1) / 2, r, r * .35, 0, 7); g.fill(); }
+      x0 = x1;
+    });
+    g.restore();
+  }
+  cv.addEventListener("pointerdown", e => {
+    capture(cv, e); downX = e.offsetX;
+    const es = edges();
+    border = -1; let bd = 18;
+    for (let i = 0; i < es.length - 1; i++) if (Math.abs(es[i] - e.offsetX) < bd) { bd = Math.abs(es[i] - e.offsetX); border = i; }
+  });
+  cv.addEventListener("pointermove", e => {
+    if (border < 0) return;
+    const es = edges(), tot = ws.reduce((a, b) => a + b, 0);
+    const left = border === 0 ? 0 : es[border - 1], right = es[border + 1], min = 10;
+    const x = clamp(e.offsetX, left + min, right - min), pair = ws[border] + ws[border + 1];
+    const wl = (x - left) / (right - left) * pair;
+    ws = ws.slice(); ws[border] = wl; ws[border + 1] = pair - wl;
+    ws = ws.map(w => w / tot * ws.length);
+    draw(); onChange(ws);
+  });
+  cv.addEventListener("pointerup", e => {
+    if (border < 0 && Math.abs(e.offsetX - downX) < 12) { const es = edges(); let i = es.findIndex(x => e.offsetX <= x); onSelect(i < 0 ? es.length - 1 : i); }
+    border = -1;
+  });
+  return {
+    el: cv,
+    size(w) { W = w; g = sized(cv, W, Hh); draw(); },
+    set(c, w, s) { cs = c; ws = w; sel = s; draw(); },
+  };
+}
+
+function editor(saved, start, startWeights) {
+  const cs = start.slice();
+  const initialWeights = () => ((startWeights || (saved && saved.weights)) || []).length === cs.length ? (startWeights || saved.weights).slice() : cs.map(() => 1);
+  let ws = initialWeights(), seed = 1, page = 0, sel = 0;
+  open(() => {
+    const frame = $("div", { className: "frame" });
+    const cv = $("canvas");
+    const dots = $("div", { className: "pdots" });
+    const swatches = $("div", { className: "swatches esw", style: { flexWrap: "nowrap", margin: "4px 11px 14px", justifyContent: "center" } });
+    const bar = shareBar(w => { ws = w; drawFrame(); }, i => { sel = i; if (page !== FLAT) go(FLAT); else sync(); });
+    const reset = $("button", { className: "big", textContent: "Réinitialiser" });
+    const keep = $("button", { className: "big", textContent: "Enregistrer" });
+    const expand = iconButton("expand", "Plein écran", () => fullscreen(cs[sel]));
+    let fw = 0, fh = 0, g = null;
+    function drawFrame() { if (g) drawPattern(g, page, fw, fh, cs, ws, seed, sel); }
+    function sync() {
+      drawFrame();
+      bar.set(cs, ws, page === FLAT ? sel : -1);
+      bar.el.style.visibility = page === WAVES || page === GRADIENT ? "hidden" : "visible";
+      expand.style.display = page === FLAT ? "" : "none";
+      const first = startWeights || (saved && saved.weights) || start.map(() => 1);
+      const dirty = cs.join() !== start.join() || ws.join() !== first.join();
+      reset.disabled = !dirty;
+      reset.style.background = keep.style.background = outline(cs);
+      // the pipette over each square: they are tapped to change
+      swatchRow(swatches, cs, (c, i) => hexDialog(cs[i], n => { cs[i] = n; sync(); }), c => info(c),
+        c => $("span", { html: ICONS.pipette, style: { display: "contents", color: css(onColor(c)) } }));
+      dots.replaceChildren(...PATTERNS.map((_, i) => $("i", { style: { width: (i === page ? 8 : 6) + "px", height: (i === page ? 8 : 6) + "px", background: i === page ? "#fff" : "" } })));
+    }
+    function go(p) { page = clamp(p, 0, PATTERNS.length - 1); sync(); }
+    reset.onclick = () => { cs.splice(0, cs.length, ...start); ws = initialWeights(); sync(); };
+    keep.onclick = () => {
+      if (saved) { saved.colors = cs.slice(); saved.weights = ws.slice(); S.palettes = [saved, ...S.palettes.filter(p => p.id !== saved.id)]; save(); toast("Palette mise à jour"); }
+      else askName("", n => { S.palettes.unshift({ id: Date.now(), name: n, colors: cs.slice(), weights: ws.slice() }); save(); toast("Palette enregistrée"); });
+    };
+    // swipes between the patterns; a tap on the flat color paints with it
+    let sx = 0, sy = 0;
+    frame.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; });
+    frame.addEventListener("pointerup", e => {
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? page + 1 : page - 1);
+      else if (Math.hypot(dx, dy) < 10 && page === FLAT && !e.target.closest(".ib")) paint(cs[sel]);
+    });
+    frame.append(cv, expand);
+    const screen = $("div", { className: "screen" },
+      topBar("Modifier les couleurs", back,
+        iconButton("list", "Valeurs", () => values(cs)),
+        iconButton("swatches", "Palettes", () => open(palettes)),
+        iconButton("dice", "Mélanger", () => {
+          seed = 1 + Math.floor(Math.random() * (1 << 20));
+          if (page === FLAT) for (let i = cs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cs[i], cs[j]] = [cs[j], cs[i]]; }
+          sync();
+        })),
+      $("div", { className: "scrollX" }, swatches),
+      frame,
+      $("div", { style: { margin: "12px 16px 0" } }, bar.el),
+      dots,
+      $("div", { className: "bottom", style: { paddingTop: "12px" } }, reset, keep));
+    // sized once the layout is known
+    requestAnimationFrame(() => {
+      fw = frame.clientWidth; fh = frame.clientHeight;
+      g = sized(cv, fw, fh); cv.style.width = "100%"; cv.style.height = "100%";
+      bar.size(frame.clientWidth);
+      sync();
+    });
+    setTimeout(sync);
+    return screen;
+  });
+}
+
+// ---------------------------------------------------------------- palettes
+function palettes() {
+  const all = S.byName ? S.palettes.slice().sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())) : S.palettes;
+  const list = $("div", { style: { paddingBottom: "16px" } });
+  if (!all.length) list.append($("div", { className: "none", textContent: "Aucune palette.\nEnregistre-en une depuis la roue, une image ou la sphère.", style: { whiteSpace: "pre-line" } }));
+  for (const p of all) {
+    const card = $("div", { className: "card", style: { background: outline(p.colors) } },
+      $("b", { textContent: p.name || "Sans nom" }),
+      $("div", { className: "scrollX" }, $("div", { className: "dots" }, ...p.colors.map(c => $("i", { style: { background: css(c) } })))));
+    hold(card, () => editor(p, p.colors.slice()), () => menu(card, [
+      ["Renommer", () => askName(p.name, n => { p.name = n; save(); render(); })],
+      ["Copier les HEX", () => copy(p.colors.map(hex).join(" "))],
+      ["Partager", () => share(`${p.name}\n` + p.colors.map(hex).join("\n"))],
+      ["Supprimer", () => confirmBox(`Supprimer « ${p.name || "Sans nom"} » ?`, "Supprimer", () => { S.palettes = S.palettes.filter(q => q.id !== p.id); save(); render(); })],
+    ]));
+    list.append(card);
+  }
+  return $("div", { className: "screen" },
+    topBar("Palettes", back, iconButton("sort", "Trier", () => { S.byName = !S.byName; save(); toast(S.byName ? "Triées par nom" : "Les plus récentes d'abord"); render(); })),
+    $("div", { className: "scrollY" }, list));
+}
+
+addEventListener("resize", () => { clearTimeout(window.rz); window.rz = setTimeout(render, 150); });
+render();
+</script>
+</body>
+</html>

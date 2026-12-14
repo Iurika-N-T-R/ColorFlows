@@ -126,6 +126,15 @@ and each release is signed with the same key, so Android will refuse any modifie
 
 > **Requirements:** Android 8.0+ · ~0.6 MB
 
+### 🎨 ProCraft plugin
+
+ColorFlows also runs inside the painting app [ProCraft](https://github.com/bearcraft-studios/procraft), on Android, Windows and Linux. A tap on a colour paints with it.
+
+1. Download the file ending in **`.procraft-plugin`** from the [**latest release**](https://github.com/Iurika-N-T-R/ColorFlows/releases/latest).
+2. In ProCraft, go to **Actions › Prefs › Plugins**. Turn **Restricted mode** off, **Import** the file and turn it on.
+
+Its source and build steps are in [`procraft-plugin/`](procraft-plugin).
+
 ---
 
 <a id="build"></a>
