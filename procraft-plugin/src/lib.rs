@@ -66,9 +66,9 @@ fn send_layer() -> Result<()> {
 impl Plugin for ColorFlows {
     fn start(&mut self) -> Result<()> {
         commands::register("open", "ColorFlows")?;
-        ui::menu_item("open-canvas", "ColorFlows", "open", ui::Place::Canvas)?;
-        ui::menu_item("open-card", "Ouvrir ColorFlows", "open", ui::Place::Card)?;
-        ui::menu_item("open-pen", "ColorFlows", "open", ui::Place::Pen)?;
+        ui::menu_item("open_canvas", "ColorFlows", "open", ui::Place::Canvas)?;
+        ui::menu_item("open_card", "Ouvrir ColorFlows", "open", ui::Place::Card)?;
+        ui::menu_item("open_pen", "ColorFlows", "open", ui::Place::Pen)?;
         events::subscribe(&[events::COLOUR_CHANGE])
     }
 
